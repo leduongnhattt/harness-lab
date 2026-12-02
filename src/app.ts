@@ -1,5 +1,6 @@
 import express from 'express'
 import { createLoyalty } from './loyalty/routes'
+import { statsRouter } from './stats/happy-hour'
 
 export function createApp(): express.Express {
   const app = express()
@@ -13,6 +14,7 @@ export function createApp(): express.Express {
   })
 
   app.use(loyalty.api)
+  app.use(statsRouter)
 
   return app
 }
