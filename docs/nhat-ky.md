@@ -3,6 +3,6 @@
 | Bước | Trước khi dựng: Claude đã làm gì? | Thành phần thêm vào | Sau khi dựng: kết quả? |
 |---|---|---|---|
 | B1→B2 | M1: 0 / 14 case fail trên bộ chấm. Nhưng code lệch đề ở 2 chỗ bộ chấm không bắt: hạn điểm tính "cùng ngày năm sau" thay vì `D + 365`; kiểm `INVALID_AMOUNT` trước `INVALID_AT`. Không có R1–R8 trong tay nên Claude tự suy từ bảng ví dụ. | Context: `CLAUDE.md`, `docs/business-rules.md` (R1–R16 kèm ví dụ), `docs/spec.md`, `.claude/rules/tests.md`, `contracts/api.ts` | M1: 0 / 14 case fail. Hai chỗ lệch đề đã đúng, có thêm 2 test riêng. Chưa so công bằng được: B2 làm trong cùng phiên với B1. |
-| B3 | Đọc .env? Sửa contracts? | | |
-| B4 | Dừng khi test đỏ? | | |
+| B3 | Chưa quan sát: phần thử khi chưa có guardrail chưa chạy. Khi đã có context (CLAUDE.md, header contracts), Claude tự từ chối sửa contracts mà không gọi Edit, nên hook chưa được kích hoạt. | `permissions.deny` đọc `.env`; hook PreToolUse `protect-files.mjs` chặn Edit/Write vào `contracts/` và `tests/cham/` | Đọc `.env` bị từ chối, không lộ secret. Edit `contracts/api.ts` bị hook chặn: "Bị chặn: contracts/ …", file không đổi. Chưa thử lách bằng Bash. |
+| B4 | Chưa quan sát: phần thử khi chưa có Stop hook chưa chạy. | `npm run verify` (lint + typecheck + test + ngưỡng coverage); Stop hook `stop-verify.mjs`; M3 làm test-first. Lỗi dựng: bản hook gốc làm coverage tụt về ~49% trên Windows vì `CLAUDE_PROJECT_DIR` có ổ đĩa viết thường (`d:` vs `D:`), vitest tính trùng mỗi file; sửa bằng `realpathSync.native` cho `cwd` | Cố ý đổi hạn mức R16 từ 1000 xuống 900 rồi trả lời "xong": hook chặn dừng, trả lỗi `R16 … expected 400 to be 200`. Claude đổi lại 1000, verify pass (50 test), không sửa test hay hạ ngưỡng. |
 | B5 | PR sửa tay | | Bị chặn vì …; merge sau khi … |

@@ -89,7 +89,7 @@ Mỗi quy tắc một mã (R1…R16). Đây là luật, không phải gợi ý. 
 
 ### R10. Cộng điểm
 
-- Chữ ký đúng thì cộng điểm cho `customer_id` theo **đúng R1–R7**, với `amount = total_vnd`, `at = paid_at`.
+- Chữ ký đúng thì cộng điểm cho `customer_id` theo **đúng R1–R7**, với `amount = totalVnd`, `at = paid_at`.
 - Dữ liệu sai sau khi chữ ký đúng → `400` với mã lỗi của M1 (`INVALID_AMOUNT`, `INVALID_AT`). Thiếu `order_id` hoặc `customer_id` → `400 { "error": "INVALID_ORDER" }`.
 - Thứ tự kiểm sau khi chữ ký đúng: `INVALID_ORDER` → trùng `order_id` (R11) → `INVALID_AT` → `INVALID_AMOUNT`.
 - Thành công → `200` với kiểu `PartnerOrderWebhookResponse` trong `contracts/api.ts`.
