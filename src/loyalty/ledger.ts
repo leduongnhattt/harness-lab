@@ -14,7 +14,17 @@ export const REDEEM_STEP = 50
 
 export type EarnEvent = { kind: 'earn'; at: number; amount: number; points: number }
 export type RedeemEvent = { kind: 'redeem'; at: number; points: number }
-export type LedgerEvent = EarnEvent | RedeemEvent
+/** R12–R13: điểm chuyển đi, trừ FIFO như tiêu điểm. */
+export type TransferOutEvent = { kind: 'transferOut'; at: number; points: number }
+/** R13: các phần lô người nhận được, giữ nguyên hạn gốc. */
+export type TransferInEvent = { kind: 'transferIn'; at: number; lots: Portion[] }
+export type LedgerEvent = EarnEvent | RedeemEvent | TransferOutEvent | TransferInEvent
+
+export type Portion = { expiry: number; points: number }
+type Lot = { expiry: number; remaining: number }
+
+/** R16: hạn mức chuyển đi mỗi ngày (giờ VN). */
+export const DAILY_TRANSFER_LIMIT = 1000
 
 const AT_RE =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}(?::?\d{2})?)$/
@@ -83,31 +93,69 @@ export function isValidAmount(amount: unknown): amount is number {
   return typeof amount === 'number' && Number.isInteger(amount) && amount > 0
 }
 
-/**
- * Trạng thái tại thời điểm t: số dư (R4, R5) và hạng (R2).
- * Phát lại các sự kiện có at <= t; tiêu điểm trừ lô hết hạn sớm nhất còn hạn tại at của lệnh tiêu.
- */
-export function snapshot(events: LedgerEvent[], t: number): { balance: number; tier: Tier } {
+/** Ngày theo giờ VN (số ngày kể từ epoch), dùng cho hạn mức R16. */
+export function vnDay(at: number): number {
+  return Math.floor((at + VN_OFFSET) / DAY)
+}
+
+/** R5, R14: trừ vào lô còn hạn có hạn sớm nhất trước; trả về các phần đã lấy. */
+function consume(lots: Lot[], points: number, at: number): Portion[] {
+  const taken: Portion[] = []
+  let need = points
+  while (need > 0) {
+    let next: Lot | undefined
+    for (const lot of lots) {
+      if (lot.remaining > 0 && lot.expiry > at && (!next || lot.expiry < next.expiry)) next = lot
+    }
+    if (!next) break
+    const take = Math.min(next.remaining, need)
+    next.remaining -= take
+    need -= take
+    taken.push({ expiry: next.expiry, points: take })
+  }
+  return taken
+}
+
+function replay(events: LedgerEvent[], t: number): { lots: Lot[]; spend: number } {
   const sorted = events.filter((e) => e.at <= t).sort((a, b) => a.at - b.at)
-  const lots: { expiry: number; remaining: number }[] = []
+  const lots: Lot[] = []
   let spend = 0
   for (const e of sorted) {
     if (e.kind === 'earn') {
       const expiry = expiryOf(e.at)
       lots.push({ expiry, remaining: e.points })
+      // R15: chỉ giao dịch tích điểm mới tính vào chi tiêu xét hạng.
       if (expiry > t) spend += e.amount
-      continue
-    }
-    let need = e.points
-    for (const lot of lots) {
-      if (need === 0) break
-      if (lot.expiry <= e.at) continue
-      const take = Math.min(lot.remaining, need)
-      lot.remaining -= take
-      need -= take
+    } else if (e.kind === 'transferIn') {
+      for (const p of e.lots) lots.push({ expiry: p.expiry, remaining: p.points })
+    } else {
+      consume(lots, e.points, e.at)
     }
   }
+  return { lots, spend }
+}
+
+/**
+ * Trạng thái tại thời điểm t: số dư (R4, R5) và hạng (R2).
+ * Phát lại các sự kiện có at <= t; tiêu hoặc chuyển điểm trừ lô hết hạn sớm nhất còn hạn tại at của lệnh.
+ */
+export function snapshot(events: LedgerEvent[], t: number): { balance: number; tier: Tier } {
+  const { lots, spend } = replay(events, t)
   let balance = 0
   for (const lot of lots) if (lot.expiry > t) balance += lot.remaining
   return { balance, tier: tierOf(spend) }
+}
+
+/** R13: các phần lô sẽ bị trừ khi chuyển `points` tại t, hoặc null nếu không đủ điểm còn hạn. */
+export function planTransfer(events: LedgerEvent[], t: number, points: number): Portion[] | null {
+  const { lots } = replay(events, t)
+  const taken = consume(lots, points, t)
+  return taken.reduce((sum, p) => sum + p.points, 0) === points ? taken : null
+}
+
+/** R16: tổng điểm đã chuyển đi trong cùng ngày giờ VN với t. */
+export function transferredOnDay(events: LedgerEvent[], t: number): number {
+  let sum = 0
+  for (const e of events) if (e.kind === 'transferOut' && vnDay(e.at) === vnDay(t)) sum += e.points
+  return sum
 }

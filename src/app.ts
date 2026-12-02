@@ -1,15 +1,18 @@
 import express from 'express'
-import { loyaltyRouter } from './loyalty/routes'
+import { createLoyalty } from './loyalty/routes'
 
 export function createApp(): express.Express {
   const app = express()
+  const loyalty = createLoyalty()
+  // Webhook cần raw body để kiểm chữ ký nên phải đứng trước express.json().
+  app.use(loyalty.webhook)
   app.use(express.json())
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' })
   })
 
-  app.use(loyaltyRouter())
+  app.use(loyalty.api)
 
   return app
 }
