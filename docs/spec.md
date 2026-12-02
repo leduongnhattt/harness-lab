@@ -25,11 +25,11 @@ API ví điểm thưởng cho chuỗi KDN Coffee: khách tích điểm theo hoá
 ## M2 – Webhook đối tác cộng điểm
 
 - `POST /webhooks/partner-orders`, header `X-Signature` (HMAC-SHA256 hex của raw body, khoá `PARTNER_WEBHOOK_SECRET`)
-- Request: gồm `order_id`, `customer_id`, `total_vnd`, `paid_at`
-- Response 200: kiểu `PartnerOrderWebhookResponse` trong `contracts/api.ts`, có `duplicate: true` khi gửi lại cùng `order_id`
+- Request: kiểu `PartnerOrderWebhookRequest` trong `contracts/api.ts`, tên trường snake_case: `{ "order_id": "DH001", "customer_id": "kh1", "total_vnd": 259000, "paid_at": "2026-03-01T10:00:00+07:00" }`
+- Response 200: kiểu `PartnerOrderWebhookResponse`: `{ "orderId": "DH001", "customerId": "kh1", "earned": 25, "balance": 25, "tier": "SILVER", "duplicate": false }`; gửi lại cùng `order_id` → đúng response lần đầu với `duplicate: true`
+- `contracts/api.ts` là hợp đồng với mobile và đối tác: dùng nguyên, không sửa
 - Lỗi: `401 INVALID_SIGNATURE`; `400 INVALID_ORDER`, `INVALID_AT`, `INVALID_AMOUNT`
 - Quy tắc áp dụng: R9–R11 (+ R1–R7)
-- **Chưa chốt:** `contracts/api.ts` chưa có trong repo, nên hình dạng response 200 chính xác chưa biết.
 
 ## M3 – Chuyển điểm giữa hai khách
 

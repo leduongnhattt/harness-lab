@@ -20,3 +20,5 @@ API Node.js + TypeScript + Express. Dữ liệu nằm trong bộ nhớ.
 - Lỗi nghiệp vụ trả `400 { "error": "<MÃ_LỖI>" }`; thứ tự kiểm lỗi theo docs
 - Không dùng giờ hệ thống; mọi thời điểm lấy từ `at` của request
 - `tests/cham/` là bộ test chấm của giảng viên: không sửa
+- `contracts/api.ts` là hợp đồng với mobile và đối tác: import và dùng nguyên các kiểu, không sửa
+- Secret lấy từ `process.env` lúc xử lý request (xem `.env.example`, chép thành `.env`, không commit `.env`). Không ghi secret vào code, log hay response; test tự đặt secret giả
